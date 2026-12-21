@@ -1,0 +1,4 @@
+name: k8s-cluster
+version: 0.1.0
+description: Kubernetes Cluster of Jake Esser
+apiVersion: v2

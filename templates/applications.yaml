@@ -1,0 +1,32 @@
+{{- range $path, $_ := .Files.Glob "apps/*/app.yaml" }}
+{{- $name := base (dir $path) }}
+{{- $app := $.Files.Get $path | fromYaml }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $name }}
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $app.namespace | default $name }}
+  sources:
+    - repoURL: {{ $app.repoURL }}
+      chart: {{ $app.chart }}
+      targetRevision: {{ $app.version }}
+      {{- with $app.values }}
+      helm:
+        valuesObject:
+          {{- toYaml . | nindent 10 }}
+      {{- end }}
+    {{- if $.Files.Glob (printf "apps/%s/manifests/*.yaml" $name) }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      path: apps/{{ $name }}/manifests
+    {{- end }}
+  syncPolicy:
+    automated: { prune: false, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]
+{{- end }}

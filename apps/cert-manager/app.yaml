@@ -1,0 +1,6 @@
+repoURL: https://charts.jetstack.io
+chart: cert-manager
+version: v1.21.3
+namespace: cert-manager
+values:
+  crds: { enabled: true, keep: true }
