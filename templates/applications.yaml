@@ -7,6 +7,9 @@ kind: Application
 metadata:
   name: {{ $name }}
   namespace: argocd
+  annotations:
+    # compare against the API server's dry-run so server-side defaults don't show as OutOfSync
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
 spec:
   project: default
   destination:
