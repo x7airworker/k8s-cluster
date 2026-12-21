@@ -1,0 +1,36 @@
+repoURL: https://haproxy-ingress.github.io/charts
+chart: haproxy-ingress
+version: 0.14.7
+namespace: ingress-controller
+values:
+  controller:
+    ingressClassResource:
+      default: true
+      enabled: true
+    kind: DaemonSet
+    metrics:
+      enabled: true
+    service:
+      type: LoadBalancer
+      annotations:
+        lbipam.cilium.io/ips: 45.95.53.211
+    serviceMonitor:
+      ctrlMetrics:
+        relabelings:
+        - replacement: cl1
+          targetLabel: cluster
+        - sourceLabels:
+          - __meta_kubernetes_pod_node_name
+          targetLabel: hostname
+      enabled: true
+      labels:
+        release: prometheus
+      metrics:
+        relabelings:
+        - replacement: cl1
+          targetLabel: cluster
+        - sourceLabels:
+          - __meta_kubernetes_pod_node_name
+          targetLabel: hostname
+    stats:
+      enabled: true
