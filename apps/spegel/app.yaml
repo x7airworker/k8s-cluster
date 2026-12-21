@@ -1,0 +1,4 @@
+repoURL: ghcr.io
+chart: spegel-org/helm-charts/spegel
+version: 0.8.3
+namespace: spegel
