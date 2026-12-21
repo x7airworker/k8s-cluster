@@ -1,0 +1,36 @@
+repoURL: https://prometheus-community.github.io/helm-charts
+chart: kube-prometheus-stack
+version: 62.3.1
+namespace: monitoring
+values:
+  grafana:
+    enabled: true
+    ingress:
+      enabled: true
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt
+        haproxy-ingress.github.io/whitelist-source-range: 185.244.166.122/32
+      hosts:
+      - grafana.k8s.jakes-co.de
+      ingressClassName: haproxy
+      tls:
+      - hosts:
+        - grafana.k8s.jakes-co.de
+  prometheus:
+    prometheusSpec:
+      additionalScrapeConfigs:
+      - job_name: kubernetes-pods
+        kubernetes_sd_configs:
+        - role: pod
+        relabel_configs:
+        - action: keep
+          regex: true
+          source_labels:
+          - __meta_kubernetes_pod_annotation_prometheus_io_scrape
+        - action: replace
+          regex: ([^:]+)(?::\d+)?;(\d+)
+          replacement: ${1}:${2}
+          source_labels:
+          - __address__
+          - __meta_kubernetes_pod_annotation_prometheus_io_port
+          target_label: __address__
