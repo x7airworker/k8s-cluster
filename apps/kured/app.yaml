@@ -1,0 +1,4 @@
+repoURL: https://kubereboot.github.io/charts
+chart: kured
+version: 5.11.0
+namespace: kube-system
