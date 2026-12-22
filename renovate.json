@@ -1,0 +1,78 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^apps/.+/manifests/.+\\.yaml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^apps/[^/]+/app\\.yaml$/"
+      ],
+      "matchStrings": [
+        "repoURL: (?<registryUrl>https?://\\S+)\\nchart: (?<depName>\\S+)\\nversion: (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^apps/[^/]+/app\\.yaml$/"
+      ],
+      "matchStrings": [
+        "repoURL: (?<depName>[^\\s:]+\\nchart: \\S+)\\nversion: (?<currentValue>\\S+)"
+      ],
+      "packageNameTemplate": "{{{replace '\\nchart: ' '/' depName}}}",
+      "depNameTemplate": "{{{replace '\\nchart: ' '/' depName}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.yml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>dagandersen/argocd-diff-preview):(?<currentValue>v\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Operator and CRDs must stay on the same version",
+      "matchPackageNames": [
+        "mariadb-operator",
+        "mariadb-operator-crds"
+      ],
+      "groupName": "mariadb-operator"
+    },
+    {
+      "description": "Database major upgrades are planned by hand",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "mariadb"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Cilium only supports upgrading one minor at a time",
+      "matchDatasources": [
+        "helm"
+      ],
+      "matchPackageNames": [
+        "cilium"
+      ],
+      "separateMultipleMinor": true
+    }
+  ]
+}
