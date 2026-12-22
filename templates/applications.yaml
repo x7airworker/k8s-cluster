@@ -17,7 +17,11 @@ spec:
     namespace: {{ $app.namespace | default $name }}
   sources:
     - repoURL: {{ $app.repoURL }}
+      {{- if $app.chart }}
       chart: {{ $app.chart }}
+      {{- else }}
+      path: {{ $app.path }}
+      {{- end }}
       targetRevision: {{ $app.version }}
       {{- with $app.values }}
       helm:

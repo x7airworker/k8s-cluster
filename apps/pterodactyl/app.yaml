@@ -1,0 +1,27 @@
+repoURL: https://github.com/x7airworker/pterodactyl-panel-helm
+path: .
+version: HEAD
+values:
+  image:
+    tag: v2.0.0
+  ingress:
+    enabled: true
+    className: haproxy
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+    hosts:
+    - host: pterodactyl.jakes-co.de
+    tls:
+    - secretName: pterodactyl-tls
+      hosts:
+      - pterodactyl.jakes-co.de
+  pterodactyl:
+    # APP_KEY, DB_PASSWORD, HASHIDS_SALT
+    existingSecret: pterodactyl-secrets
+    env:
+      db:
+        host: mysql.database.svc.cluster.local
+        port: "3306"
+        database: pterodactyl
+  mysql:
+    enabled: false

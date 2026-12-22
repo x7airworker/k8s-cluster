@@ -1,0 +1,46 @@
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Database
+metadata:
+  name: pterodactyl
+  namespace: pterodactyl
+spec:
+  mariaDbRef:
+    name: mysql
+    namespace: database
+    kind: ExternalMariaDB
+  characterSet: utf8mb4
+  collate: utf8mb4_general_ci
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: User
+metadata:
+  name: pterodactyl
+  namespace: pterodactyl
+spec:
+  mariaDbRef:
+    name: mysql
+    namespace: database
+    kind: ExternalMariaDB
+  passwordSecretKeyRef:
+    name: pterodactyl-secrets
+    key: DB_PASSWORD
+  host: "%"
+  maxUserConnections: 50
+  cleanupPolicy: Skip
+---
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: Grant
+metadata:
+  name: pterodactyl
+  namespace: pterodactyl
+spec:
+  mariaDbRef:
+    name: mysql
+    namespace: database
+    kind: ExternalMariaDB
+  privileges: ["ALL PRIVILEGES"]
+  database: pterodactyl
+  username: pterodactyl
+  host: "%"
+  cleanupPolicy: Skip
