@@ -33,6 +33,8 @@ spec:
             args:
             - |
               set -eu
+              # sealed because this repo is public
+              export BORG_REPO="$(cat /ssh/repo)"
               # shortcut: installs borg on every run (needs Alpine mirror); switch to a prebuilt image if that flakes
               apk add --no-cache -q borgbackup openssh-client
               borg info >/dev/null 2>&1 || borg init -e repokey-blake2
@@ -41,13 +43,6 @@ spec:
               borg prune --list --keep-daily 14 --keep-weekly 8 --keep-monthly 12
               borg compact
             env:
-            # sealed because this repo is public
-            - name: BORG_REPO
-              value: "" # clears the plain value on the existing CronJob, otherwise server-side apply fails
-              valueFrom:
-                secretKeyRef:
-                  name: borg-backup
-                  key: repo
             - name: BORG_REMOTE_PATH
               value: borg-1.4
             - name: BORG_RSH
@@ -75,3 +70,5 @@ spec:
                 path: id_ed25519
               - key: known_hosts
                 path: known_hosts
+              - key: repo
+                path: repo
