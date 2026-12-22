@@ -1,0 +1,4 @@
+repoURL: https://helm.mariadb.com/mariadb-operator
+chart: mariadb-operator-crds
+version: 26.10.2
+namespace: mariadb-operator

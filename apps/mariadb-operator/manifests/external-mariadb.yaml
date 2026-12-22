@@ -1,0 +1,14 @@
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: ExternalMariaDB
+metadata:
+  name: mysql
+  namespace: database
+  annotations:
+    # CRDs come from a separate app and may not exist yet on the first sync
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  host: mysql.database.svc.cluster.local
+  username: root
+  passwordSecretKeyRef:
+    name: mysql
+    key: MYSQL_ROOT_PASSWORD

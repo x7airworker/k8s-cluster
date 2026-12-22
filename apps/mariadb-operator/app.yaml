@@ -1,0 +1,5 @@
+# keep version in step with apps/mariadb-operator-crds
+repoURL: https://helm.mariadb.com/mariadb-operator
+chart: mariadb-operator
+version: 26.10.2
+namespace: mariadb-operator

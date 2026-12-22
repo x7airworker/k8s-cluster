@@ -1,0 +1,77 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-borg-backup
+  namespace: database
+spec:
+  schedule: 30 3 * * *
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          initContainers:
+          - name: dump
+            image: mariadb:10
+            command: [/bin/sh, -c]
+            args:
+            - mysqldump -hmysql.database.svc.cluster.local -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases > /backup/mysql-all.sql
+            envFrom:
+            - secretRef:
+                name: mysql
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+          containers:
+          - name: borg
+            image: alpine:3.22
+            command: [/bin/sh, -c]
+            args:
+            - |
+              set -eu
+              # shortcut: installs borg on every run (needs Alpine mirror); switch to a prebuilt image if that flakes
+              apk add --no-cache -q borgbackup openssh-client
+              borg info >/dev/null 2>&1 || borg init -e repokey-blake2
+              cd /backup
+              borg create --stats --compression zstd ::{now:%Y-%m-%dT%H:%M} .
+              borg prune --list --keep-daily 14 --keep-weekly 8 --keep-monthly 12
+              borg compact
+            env:
+            # sealed because this repo is public
+            - name: BORG_REPO
+              value: "" # clears the plain value on the existing CronJob, otherwise server-side apply fails
+              valueFrom:
+                secretKeyRef:
+                  name: borg-backup
+                  key: repo
+            - name: BORG_REMOTE_PATH
+              value: borg-1.4
+            - name: BORG_RSH
+              value: ssh -i /ssh/id_ed25519 -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes
+            - name: BORG_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: borg-backup
+                  key: passphrase
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+            - name: ssh
+              mountPath: /ssh
+              readOnly: true
+          volumes:
+          - name: backup
+            emptyDir: {}
+          - name: ssh
+            secret:
+              secretName: borg-backup
+              defaultMode: 0400
+              items:
+              - key: id_ed25519
+                path: id_ed25519
+              - key: known_hosts
+                path: known_hosts
