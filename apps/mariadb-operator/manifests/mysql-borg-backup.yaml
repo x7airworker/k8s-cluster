@@ -1,3 +1,29 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: SSHKey
+metadata:
+  name: borg-ssh-key
+  namespace: database
+spec:
+  keyType: ed25519
+---
+# Generates a key only if the Secret is missing; its publicKey must then be added to the storage box by hand
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: borg-ssh-key
+  namespace: database
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    creationPolicy: Orphan
+    immutable: true # without this an existing key gets overwritten
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: SSHKey
+        name: borg-ssh-key
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -62,13 +88,18 @@ spec:
           - name: backup
             emptyDir: {}
           - name: ssh
-            secret:
-              secretName: borg-backup
+            projected:
               defaultMode: 0400
-              items:
-              - key: id_ed25519
-                path: id_ed25519
-              - key: known_hosts
-                path: known_hosts
-              - key: repo
-                path: repo
+              sources:
+              - secret:
+                  name: borg-ssh-key
+                  items:
+                  - key: privateKey
+                    path: id_ed25519
+              - secret:
+                  name: borg-backup
+                  items:
+                  - key: known_hosts
+                    path: known_hosts
+                  - key: repo
+                    path: repo
