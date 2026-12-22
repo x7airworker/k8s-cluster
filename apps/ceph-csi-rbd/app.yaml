@@ -1,0 +1,14 @@
+repoURL: https://ceph.github.io/csi-charts
+chart: ceph-csi-rbd
+version: 3.14.2
+namespace: ceph-csi
+values:
+  # ConfigMap ceph-csi-config (monitor IPs) is created by hand, this repo is public
+  externallyManagedConfigmap: true
+  storageClass:
+    create: true
+    name: rbd
+    annotations:
+      storageclass.kubernetes.io/is-default-class: "true"
+    clusterID: 19beda0b-300a-44b5-ae62-ada641289093
+    pool: jesser_fast
