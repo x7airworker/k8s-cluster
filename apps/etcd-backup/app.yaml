@@ -1,0 +1,2 @@
+# no upstream chart, only manifests/
+namespace: kube-system

@@ -1,0 +1,118 @@
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: SSHKey
+metadata:
+  name: etcd-borg-ssh-key
+  namespace: kube-system
+spec:
+  keyType: ed25519
+---
+# Generates a key only if the Secret is missing; its publicKey must then be added to the storage box by hand
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: etcd-borg-ssh-key
+  namespace: kube-system
+spec:
+  refreshPolicy: CreatedOnce
+  target:
+    creationPolicy: Orphan
+    immutable: true # without this an existing key gets overwritten
+  dataFrom:
+  - sourceRef:
+      generatorRef:
+        apiVersion: generators.external-secrets.io/v1alpha1
+        kind: SSHKey
+        name: etcd-borg-ssh-key
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-borg-backup
+  namespace: kube-system
+spec:
+  schedule: 30 3 * * *
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          hostNetwork: true
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+          - operator: Exists
+            effect: NoSchedule
+          initContainers:
+          - name: snapshot
+            image: k8s.gcr.io/etcd-arm64:3.3.15
+            command: [/bin/sh, -c]
+            args:
+            - etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt --key=/etc/kubernetes/pki/etcd/healthcheck-client.key snapshot save /backup/etcd-snapshot.db
+            env:
+            - name: ETCDCTL_API
+              value: "3"
+            volumeMounts:
+            - name: etcd-certs
+              mountPath: /etc/kubernetes/pki/etcd
+              readOnly: true
+            - name: backup
+              mountPath: /backup
+          containers:
+          - name: borg
+            image: alpine:3.22
+            command: [/bin/sh, -c]
+            args:
+            - |
+              set -eu
+              # sealed because this repo is public
+              export BORG_REPO="$(cat /ssh/repo)"
+              # shortcut: installs borg on every run (needs Alpine mirror); switch to a prebuilt image if that flakes
+              apk add --no-cache -q borgbackup openssh-client
+              borg info >/dev/null 2>&1 || borg init -e repokey-blake2
+              cd /backup
+              borg create --stats --compression zstd ::{now:%Y-%m-%dT%H:%M} .
+              borg prune --list --keep-daily 14 --keep-weekly 8 --keep-monthly 12
+              borg compact
+            env:
+            - name: BORG_REMOTE_PATH
+              value: borg-1.4
+            - name: BORG_RSH
+              value: ssh -i /ssh/id_ed25519 -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=yes
+            - name: BORG_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: etcd-borg-backup
+                  key: passphrase
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+            - name: ssh
+              mountPath: /ssh
+              readOnly: true
+          volumes:
+          - name: etcd-certs
+            hostPath:
+              path: /etc/kubernetes/pki/etcd
+              type: Directory
+          - name: backup
+            emptyDir: {}
+          - name: ssh
+            projected:
+              defaultMode: 0400
+              sources:
+              - secret:
+                  name: etcd-borg-ssh-key
+                  items:
+                  - key: privateKey
+                    path: id_ed25519
+              - secret:
+                  name: etcd-borg-backup
+                  items:
+                  - key: known_hosts
+                    path: known_hosts
+                  - key: repo
+                    path: repo

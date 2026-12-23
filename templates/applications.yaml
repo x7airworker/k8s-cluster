@@ -16,6 +16,7 @@ spec:
     server: https://kubernetes.default.svc
     namespace: {{ $app.namespace | default $name }}
   sources:
+    {{- if $app.repoURL }}
     - repoURL: {{ $app.repoURL }}
       {{- if $app.chart }}
       chart: {{ $app.chart }}
@@ -28,6 +29,7 @@ spec:
         valuesObject:
           {{- toYaml . | nindent 10 }}
       {{- end }}
+    {{- end }}
     {{- if $.Files.Glob (printf "apps/%s/manifests/*.yaml" $name) }}
     - repoURL: {{ $.Values.repoURL }}
       targetRevision: {{ $.Values.targetRevision }}
